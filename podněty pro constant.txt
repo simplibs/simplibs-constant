@@ -1,0 +1,15 @@
+## Co jsem nastavil v šablonách
+
+- `DEFINITION_FILES = ["protocols/*/*.py"]` (alias a protokol nepotřebuje `_DESIGN_NOTES`). Pokud chceš poznámky i tam, doplň je.
+- `LAYERS` je prázdné (stejně jako u `base`).
+- Rozhodnutí o veřejném API (`__all__` a sub-packages) je v `test_public_api.py`, zkontroluj ho. `py.typed` jsem v sandboxu přidal jen pro běh, ve zdrojích chybí.
+
+## Podněty z kódu (ne z guide)
+
+- **Atomový protokol:** `AtomInstanceProtocol` a `SimpleConstantInstanceProtocol` dědí `__call__` ze třídního protokolu, takže skutečná instance konstanty ho splnit nemůže (`isinstance` vrací `False`). Pro statické typování to může být v pořádku, ale `@runtime_checkable` je zavádějící. Test používá instanci, kterou jsem doplnil o `__call__`.
+- **`verify_classmethod`:** u chyby „metoda není classmethod“ hlásí `<UnknownClass>` místo skutečné třídy, protože jméno bere z nenavázané funkce. Zpráva i příklad struktury pak mají `class <UnknownClass>(<UnknownClass>)`. Test to nepřipíná.
+- **`validate_annotations`:** anotace `-> None` je odmítnutá jako neshodná s `bool | None`, protože `None` se nepřevádí na `NoneType`. Test to nepřipíná.
+- **`validate_annotations`:** text `expected` u unií vzniká spojením prvků množiny, takže pořadí není deterministické. Testuji jen jednotypové případy.
+- **`normalize`:** hodnota rovná výchozí vrací objekt výchozí hodnoty; pro `int` výchozí 1 a vstup `True` tak vrátí `1`. Nepřipnul jsem to.
+- **`process_type`:** `typing.Union[...]` a `Optional[...]` se odmítají jako `NOT_VALID`, přijímá se jen `int | str`.
+- **Konzistence karet:** `constant` má všude řetězce v `problem`/`context`, `base` má mix s n-ticemi.
