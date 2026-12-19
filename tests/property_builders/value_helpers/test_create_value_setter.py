@@ -1,10 +1,12 @@
+import sys
 from types import SimpleNamespace
 
 import pytest
 from simplibs.base.exceptions import SimpleRuntimeError
-from simplibs.constant import settings
 from simplibs.constant.property_builders.value_helpers import create_value_setter
 
+# The package exports the function under the name of its module, so the module is taken from `sys.modules`
+SETTER_MODULE = sys.modules["simplibs.constant.property_builders.value_helpers.create_value_setter"]
 
 
 class Price:
@@ -14,65 +16,54 @@ class Price:
 META = SimpleNamespace(value_type=int, owner_class=Price)
 
 
-def make_element(locked=False, changed=True, stored=7):
+@pytest.fixture
+def writes(monkeypatch) -> list:
+    """The calls of `write_value` that the setter makes; nothing is really written."""
     calls = []
-
-    def root_value_setter(value, recalculate_up):
-        calls.append((value, recalculate_up))
-        return changed
-
-    element = SimpleNamespace(_locked=locked, _value=stored, _root_value_setter=root_value_setter)
-    return element, calls
+    monkeypatch.setattr(SETTER_MODULE, "write_value", lambda instance, value: calls.append((instance, value)))
+    return calls
 
 
-def test_the_setter_hands_the_value_to_the_root_setter_with_the_cascade_on() -> None:
-    element, calls = make_element()
+def test_the_setter_hands_the_instance_and_the_value_to_the_write(writes) -> None:
+    element = SimpleNamespace(_locked=False)
 
     create_value_setter(META)(element, 5)
 
-    assert calls == [(5, True)]
+    assert writes == [(element, 5)]
 
 
-def test_the_setter_of_an_inner_element_changes_the_inner_element() -> None:
-    owner = SimpleNamespace(_locked=False)
-    owner.price, calls = make_element()
+def test_the_setter_of_an_inner_element_writes_the_inner_element(writes) -> None:
+    owner = SimpleNamespace(_locked=False, price=SimpleNamespace(_locked=False))
 
     create_value_setter(META, ("price",))(owner, 8)
 
-    assert calls == [(8, True)]
+    assert writes == [(owner.price, 8)]
 
 
-def test_a_locked_instance_refuses_the_value_and_nothing_is_changed() -> None:
-    element, calls = make_element(locked=True)
+def test_a_locked_instance_refuses_the_value_and_nothing_is_written(writes) -> None:
+    element = SimpleNamespace(_locked=True)
 
     with pytest.raises(SimpleRuntimeError) as caught:
         create_value_setter(META)(element, 5)
 
     assert caught.value.error_name == "CONSTANT_VALUE_LOCKED_ERROR"
     assert caught.value.value == 5
-    assert calls == []
+    assert writes == []
 
 
-def test_the_lock_of_the_owner_is_checked_not_the_lock_of_the_inner_element() -> None:
-    owner = SimpleNamespace(_locked=True)
-    owner.price, calls = make_element()
+def test_the_lock_of_the_owner_is_checked_not_the_lock_of_the_inner_element(writes) -> None:
+    owner = SimpleNamespace(_locked=True, price=SimpleNamespace(_locked=False))
 
     with pytest.raises(SimpleRuntimeError):
         create_value_setter(META, ("price",))(owner, 5)
 
-    assert calls == []
+    assert writes == []
 
 
-def test_locked_error_reports_root_owner_class_name() -> None:
-    root_cls = type("OrderComposite", (), {})
-    inner_cls = type("MoneyAtom", (), {})
-
-    root = root_cls()
+def test_locked_error_reports_the_class_of_the_locked_owner(writes) -> None:
+    root = type("OrderComposite", (), {})()
     root._locked = True
-    inner = inner_cls()
-    inner._owner = root
-    inner._root_value_setter = lambda value, recalculate_up: True
-    root.price = inner
+    root.price = type("MoneyAtom", (), {})()
 
     with pytest.raises(SimpleRuntimeError) as caught:
         create_value_setter(META, ("price",))(root, 5)
@@ -80,64 +71,15 @@ def test_locked_error_reports_root_owner_class_name() -> None:
     assert "OrderComposite" in str(caught.value)
 
 
-def test_the_change_of_an_element_is_reported_to_the_log(monkeypatch) -> None:
-    received = []
-    monkeypatch.setattr(settings, "on_value_change", lambda cls, value, event: received.append((cls, value, event)))
-    element, _ = make_element()
-
-    create_value_setter(META)(element, 5)
-
-    assert received == [(Price, 7, "set")]   # the declared class and the value that was stored, not the one that was given
-
-
-def test_the_change_of_an_inner_element_is_not_reported_by_the_owner(monkeypatch) -> None:
-    received = []
-    monkeypatch.setattr(settings, "on_value_change", lambda cls, value, event: received.append(event))
-    owner = SimpleNamespace(_locked=False)
-    owner.price, _ = make_element()
-
-    create_value_setter(META, ("price",))(owner, 5)
-
-    assert received == []
-
-
-def test_a_failure_of_the_root_setter_is_not_logged(monkeypatch) -> None:
-    received = []
-    monkeypatch.setattr(settings, "on_value_change", lambda cls, value, event: received.append(event))
-
-    def failing(value, recalculate_up):
+def test_a_failure_of_the_write_goes_through_the_setter(monkeypatch) -> None:
+    def failing(instance, value):
         raise ValueError("refused")
 
-    element = SimpleNamespace(_locked=False, _value=0, _root_value_setter=failing)
+    monkeypatch.setattr(SETTER_MODULE, "write_value", failing)
 
-    with pytest.raises(ValueError):
-        create_value_setter(META)(element, 5)
-
-    assert received == []
+    with pytest.raises(ValueError, match="refused"):
+        create_value_setter(META)(SimpleNamespace(_locked=False), 5)
 
 
 def test_the_setter_is_annotated_with_the_type_of_the_value() -> None:
     assert create_value_setter(META).__annotations__ == {"value": int, "return": None}
-
-def test_a_write_that_changes_nothing_is_not_logged(monkeypatch) -> None:
-    received = []
-    monkeypatch.setattr(settings, "on_value_change", lambda cls, value, event: received.append(event))
-    element, calls = make_element(changed=False)
-
-    create_value_setter(META)(element, 5)
-
-    assert calls == [(5, True)]
-    assert received == []
-
-
-def test_a_hook_that_raises_leaves_the_setter_after_the_value_was_stored(monkeypatch) -> None:
-    def failing_hook(cls, value, event):
-        raise RuntimeError("hook")
-
-    monkeypatch.setattr(settings, "on_value_change", failing_hook)
-    element, calls = make_element()
-
-    with pytest.raises(RuntimeError):
-        create_value_setter(META)(element, 5)
-
-    assert calls == [(5, True)]

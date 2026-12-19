@@ -1,3 +1,5 @@
+import sys
+
 import pytest
 from simplibs.base.exceptions import SimpleRuntimeError
 from types import SimpleNamespace
@@ -24,14 +26,14 @@ def test_an_immutable_property_has_a_setter_that_raises_the_card_of_the_library(
     assert caught.value.error_name == "CONSTANT_VALUE_LOCKED_ERROR"
 
 
-def test_the_property_reads_and_writes_the_value_of_an_element() -> None:
+def test_the_property_reads_and_writes_the_value_of_an_element(monkeypatch) -> None:
+    setter_module = sys.modules["simplibs.constant.property_builders.value_helpers.create_value_setter"]
+    monkeypatch.setattr(setter_module, "write_value", lambda instance, value: setattr(instance, "_value", value))
+
     class Holder:
         def __init__(self) -> None:
             self._value = 1
             self._locked = False
-
-        def _root_value_setter(self, value, recalculate_up) -> None:
-            self._value = value
 
         value = create_value_property(META)
 
@@ -61,5 +63,5 @@ def test_the_docstring_names_the_type_and_the_element_that_is_read() -> None:
 def test_the_docstring_of_a_mutable_property_describes_the_setter_too() -> None:
     assert create_value_property(META).__doc__ == (
         "Value of type `int`.\n\nGetter returns the value of this element.\n"
-        "The setter normalizes the value, stores it, and triggers an update cascade upwards."
+        "The setter checks the value and stores it, and the nodes above and below it follow."
     )

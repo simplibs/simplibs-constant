@@ -16,7 +16,8 @@ from ..metadata.init_processors.methods.verifiers.classmethod._validations impor
 )
 from ..metadata.init_processors.type import process_type
 from ..settings.log_value_event import log_value_event
-from ..automate_creators._helpers import process_validate
+from .._writing import commit_changes, plan_state, write_state, write_value
+from ..automate_creators._helpers import caller_module, process_validate
 from ..automate_creators._validations import (
     raise_creator_validate_not_valid,
     validate_class_name_is_str,
@@ -40,8 +41,15 @@ __all__ = [
     # values and settings
     "ATOM_RESERVED_NAMES",
     "log_value_event",
+    # writing: the two-phase write every layer goes through. The layers above may read `_value`,
+    # `_owner` and `_locked` of an instance; they store `_value` only through these functions.
+    "plan_state",
+    "commit_changes",
+    "write_state",
+    "write_value",
     # tools: the steps of the creators
     "process_validate",
+    "caller_module",
     "raise_creator_validate_not_valid",
     "validate_class_name_is_str",
     "validate_constant_has_default",

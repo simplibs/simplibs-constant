@@ -19,7 +19,10 @@ def validate_class_name_is_str(class_name: Any) -> None | NoReturn:
         label="class_name",
         expected="A non-empty string for the class name.",
         value=class_name,
-        problem=f"Provided class name must be a non-empty string. Received type '{type(class_name).__name__}'.",
+        problem=(
+            "Provided class name must be a non-empty string.",
+            f"Received type '{type(class_name).__name__}'.",
+        ),
         context="Attempted to dynamically generate a class blueprint, but 'class_name' validation failed.",
         how_to_fix=(
             "Pass a valid string for 'class_name', e.g. class_name='MyCustomConstant'.",

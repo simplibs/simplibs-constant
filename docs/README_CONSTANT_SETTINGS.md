@@ -32,8 +32,12 @@ one that was **stored**, after normalization (so an assigned `None`, which reset
 default). A write of a value equal to the current one stores nothing and is not logged. A write that is refused
 (a locked or immutable instance, an invalid value) raises before the event, so it is not logged either.
 
-The hook runs **after** the value was stored. An exception raised by the hook surfaces from the assignment, but
-the new value is already in the instance.
+When one write changes several nodes (an atom and the composites that hold it, a composite and its inners), **every
+node that really changed** is reported once, the deepest first, and only after **all** of them were stored, so a
+hook that reads the tree sees the finished state.
+
+The hook runs **after** the values were stored. An exception raised by the hook surfaces from the assignment, but
+the new values are already in the instance.
 
 ---
 
@@ -49,7 +53,7 @@ the new value is already in the instance.
 
 ### `log_value_event`
 
-Logs a value event and calls the user's hook. The setter of the `value` property calls it; a layer built
+Logs a value event and calls the user's hook. The write ([`commit_changes`](README_CONSTANT_WRITING.md#commit_changes)) calls it; a layer built
 on `constant` calls it for its own events (it is part of the [shared API](README_CONSTANT_SHARED_API.md)).
 
 **Parameters:**

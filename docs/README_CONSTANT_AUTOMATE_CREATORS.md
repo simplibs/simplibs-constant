@@ -39,8 +39,8 @@ is refused with `CONSTANT_CREATOR_VALIDATE_NOT_VALID_ERROR`. Either way, the rul
 ## A note on the class that comes out
 
 The created class declares `__slots__ = ()`, so its instances have no `__dict__`, and its `__module__` is the
-module of the **caller** (not of this library), so a class made in your module reads as yours in a traceback
-and in `repr`.
+module of the **caller** (not of this library; see [`caller_module`](#caller_module)), so a class made in your
+module reads as yours in a traceback and in `repr`.
 
 ---
 
@@ -51,6 +51,7 @@ and in `repr`.
 * [`validate_class_name_is_str`](#validate_class_name_is_str)
 * [`validate_constant_has_default`](#validate_constant_has_default)
 * [`raise_creator_validate_not_valid`](#raise_creator_validate_not_valid)
+* [`caller_module`](#caller_module)
 * [Errors of this package](#errors-of-this-package)
 
 [⬅️ Back to main README](../README.md#-automate_creators--constant-classes-from-a-call)
@@ -66,6 +67,7 @@ Creates a subclass of `SimpleConstant` from a call.
 * `default` (*Any*): The default value; neither `None` nor `UNSET`.
 * `value_type` (*type | UnionType*, default `UNSET`): The type; `UNSET` takes `type(default)`.
 * `validate` (*Callable*, default `UNSET`): The rule: a callable of one value, or a function with the full signature.
+* `module` (*str | None*, default `None`): The `__module__` of the new class; `None` takes the module of the caller ([`caller_module`](#caller_module)).
 
 **Returns:**
 * The new constant class.
@@ -105,6 +107,7 @@ def create_constant_class(
     default: Any,
     value_type: type | UnsetType = UNSET,
     validate: Callable | UnsetType = UNSET,
+    module: str | None = None,
 ) -> "SimpleClassLike":
     """Dynamically creates a SimpleConstant leaf subclass.
 
@@ -113,6 +116,7 @@ def create_constant_class(
         default: Mandatory initial default value for the constant.
         value_type: Explicit value type override; if UNSET, inferred from default type.
         validate: Optional rule: a callable with one positional argument, or a function `(cls, value, *, return_bool)`.
+        module: `__module__` of the new class; the module of the caller if not given.
 
     Returns:
         Newly created SimpleConstant subclass blueprint.
@@ -137,7 +141,7 @@ def create_constant_class(
 
     # 3. Prepare class namespace blueprint
     namespace = {
-        "__module__": sys._getframe(1).f_globals.get("__name__", "__main__"),
+        "__module__": module or caller_module(),
         "__slots__": (),
         "_default": default,
         "_type": value_type,
@@ -292,7 +296,10 @@ def validate_class_name_is_str(class_name: Any) -> None | NoReturn:
         label="class_name",
         expected="A non-empty string for the class name.",
         value=class_name,
-        problem=f"Provided class name must be a non-empty string. Received type '{type(class_name).__name__}'.",
+        problem=(
+            "Provided class name must be a non-empty string.",
+            f"Received type '{type(class_name).__name__}'.",
+        ),
         context="Attempted to dynamically generate a class blueprint, but 'class_name' validation failed.",
         how_to_fix=(
             "Pass a valid string for 'class_name', e.g. class_name='MyCustomConstant'.",
@@ -344,8 +351,8 @@ def validate_constant_has_default(
             expected="A default value that is neither UNSET nor None.",
             value=default,
             problem=(
-                f"Attempted to create constant class '{class_name}' with an invalid default value ({default!r}). "
-                f"Constant default values cannot be UNSET or None."
+                f"Attempted to create constant class '{class_name}' with an invalid default value ({default!r}).",
+                "Constant default values cannot be UNSET or None."
             ),
             context=(
                 f"Dynamic creator requires a concrete non-None default value for constant '{class_name}' "
@@ -416,6 +423,53 @@ def raise_creator_validate_not_valid(
         ),
         exception=TypeError,
     )
+```
+
+</details>
+
+[▲ Back to top](#-table-of-contents)
+
+---
+
+### `caller_module`
+
+Finds the module that called a creator: it walks up the stack and returns the first module that is not part of
+the library (`simplibs.constant`, `simplibs.object`). The package is compared by its **whole** name, so a
+module of yours called `simplibs.objectives` is not taken for the library. When every frame belongs to the
+library, the answer is `"__main__"`. Part of the [shared API](README_CONSTANT_SHARED_API.md), so a creator of a
+layer above names the module of its caller the same way.
+
+**Returns:**
+* The name of the module (*str*).
+
+**Raises:**
+* Nothing.
+
+**Example usage:**
+```python
+from simplibs.constant import create_constant_class
+
+Price = create_constant_class("Price", 1, int)
+Price.__module__                   # -> the module you called create_constant_class from, e.g. 'myapp.prices'
+```
+
+<details>
+<summary>🔍 Under the hood</summary>
+
+```python
+# Frames of these packages belong to the library, not to the caller
+_LIBRARY_PREFIXES = ("simplibs.constant", "simplibs.object")
+
+
+def caller_module() -> str:
+    """The name of the first module up the stack that is not a creator of the library."""
+    frame = sys._getframe(1)
+    while frame is not None:
+        name = frame.f_globals.get("__name__", "__main__")
+        if not any(name == p or name.startswith(f"{p}.") for p in _LIBRARY_PREFIXES):
+            return name
+        frame = frame.f_back
+    return "__main__"
 ```
 
 </details>

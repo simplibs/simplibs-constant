@@ -23,8 +23,8 @@ def validate_constant_has_default(
             expected="A default value that is neither UNSET nor None.",
             value=default,
             problem=(
-                f"Attempted to create constant class '{class_name}' with an invalid default value ({default!r}). "
-                f"Constant default values cannot be UNSET or None."
+                f"Attempted to create constant class '{class_name}' with an invalid default value ({default!r}).",
+                "Constant default values cannot be UNSET or None."
             ),
             context=(
                 f"Dynamic creator requires a concrete non-None default value for constant '{class_name}' "

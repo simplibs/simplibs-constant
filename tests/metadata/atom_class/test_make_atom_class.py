@@ -53,8 +53,8 @@ def test_the_atom_class_holds_the_value_the_owner_and_the_lock_in_slots() -> Non
 
 
 def test_only_the_mutable_atom_class_can_change_its_value_from_inside() -> None:
-    assert "_root_value_setter" in make_atom_class(Age.meta).__dict__
-    assert "_root_value_setter" not in make_atom_class(Age.meta, mutable=False).__dict__
+    assert "_plan_down" in make_atom_class(Age.meta).__dict__
+    assert "_plan_down" not in make_atom_class(Age.meta, mutable=False).__dict__
 
 
 def test_the_value_property_of_the_immutable_atom_class_has_a_setter_that_only_refuses() -> None:
@@ -136,15 +136,20 @@ def test_a_locked_atom_refuses_a_new_value() -> None:
     assert atom.value == 5
 
 
-def test_the_owner_is_told_once_when_the_value_changes_and_not_when_it_stays() -> None:
+def test_the_owner_is_asked_for_its_value_once_when_the_value_changes_and_not_when_it_stays() -> None:
     calls = []
+
+    def compose(planned):
+        calls.append("compose")
+        return 8, True
+
     atom = new_atom()
-    atom._owner = SimpleNamespace(_recalculate_self=lambda: calls.append("recalculate"))
+    atom._owner = SimpleNamespace(_owner=UNSET, _value=8, _locked=False, _compose=compose)
 
     atom.value = 8
     atom.value = 8
 
-    assert calls == ["recalculate"]
+    assert calls == ["compose"]
 
 
 def test_a_change_of_the_value_is_reported_to_the_log(monkeypatch) -> None:

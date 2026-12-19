@@ -1,10 +1,10 @@
 # 🔑 `constant/property_builders` — The `value` Property
 
-**The one property through which an instance is read and written: a getter, a setter that checks the lock,
-stores and logs, and the card for a locked instance.**
+**The one property through which an instance is read and written: a getter, a setter that checks the lock and
+hands the write on, and the card for a locked instance.**
 
 `property_builders/` builds the `value` property of an [atom class](metadata/README_CONSTANT_ATOM_CLASS.md).
-For the instance itself the getter returns `_value` and the setter stores through `_root_value_setter`.
+For the instance itself the getter returns `_value` and the setter hands the write to [`write_value`](README_CONSTANT_WRITING.md#write_value).
 With a `path` the same property reads and writes an **inner** instance instead: that is how a layer above
 (a composite) shows the value of one of its nodes. All three functions are part of the
 [shared API](README_CONSTANT_SHARED_API.md), apart from `create_value_setter`.
@@ -16,11 +16,11 @@ from simplibs.constant.shared_api import create_value_property, create_value_get
 | Step of a write `instance.value = x` | Done by                                   |
 |--------------------------------------|-------------------------------------------|
 | 1. the instance is not locked        | the setter; otherwise `raise_locked_value_error` |
-| 2. `None` → the default, validation  | `normalize(x, process_none=True)`          |
-| 3. the value can be hashed           | `_root_value_setter`; otherwise `CONSTANT_VALUE_NOT_HASHABLE_ERROR` |
-| 4. nothing to do for the same type and an equal value | `_root_value_setter` |
-| 5. store, then tell the owner        | `_root_value_setter`, which returns whether the value changed |
-| 6. the event `set`                   | [`log_value_event`](README_CONSTANT_SETTINGS.md#log_value_event), only for a real change and without a path |
+| 2. `None` → the default, validation  | `write_value`, through `normalize(x, process_none=True)` |
+| 3. the same type and an equal value changes nothing | `write_value` |
+| 4. the value can be hashed, the nodes above and below are recalculated and checked, locks are respected | [`plan_state`](README_CONSTANT_WRITING.md#plan_state); a refusal here changes nothing |
+| 5. store                             | [`commit_changes`](README_CONSTANT_WRITING.md#commit_changes) |
+| 6. the event `set`                   | [`log_value_event`](README_CONSTANT_SETTINGS.md#log_value_event), for every node that really changed |
 
 ---
 
@@ -129,8 +129,8 @@ def create_value_property(
     # 4. Mutable: add the setter and its description
     setter = create_value_setter(meta, path)
     doc_string += (
-        "The setter normalizes the value, stores it, and "
-        "triggers an update cascade upwards."
+        "The setter checks the value and stores it, "
+        "and the nodes above and below it follow."
     )
 
     # 5. The property with a setter
@@ -200,21 +200,22 @@ def create_value_getter(
 
 ### `create_value_setter`
 
-Creates the setter of the `value` property: the lock check, the store through `_root_value_setter`
-(recalculating upwards), and the event `set` for a real change. Only `create_value_property` calls it; it is not in the shared
-API.
+Creates the setter of the `value` property: the lock check and the hand-over to
+[`write_value`](README_CONSTANT_WRITING.md#write_value), which checks, stores and reports. Only
+`create_value_property` calls it; it is not in the shared API.
 
 **Parameters:**
 * `meta` (*SimpleMetadataLike*): The metadata of the constant class.
 * `path` (*PathTuple | None*, default `None`): The path to an inner instance; `None` for the instance itself.
 
 **Returns:**
-* The setter function, annotated with `value: meta.value_type`; it logs `set` only when the value really changed.
+* The setter function, annotated with `value: meta.value_type`.
 
 **Raises (when the setter runs):**
 * `SimpleRuntimeError` (`CONSTANT_VALUE_LOCKED_ERROR`): The instance is locked.
 * The errors of [`normalize`](README_CONSTANT_SIMPLE_CONSTANT.md#normalize) for an invalid value.
 * `SimpleRuntimeError` (`CONSTANT_VALUE_NOT_HASHABLE_ERROR`): The value cannot be hashed.
+* Whatever the write raises ([`plan_state`](README_CONSTANT_WRITING.md#plan_state)); nothing is stored then.
 
 <details>
 <summary>🔍 Under the hood</summary>
@@ -231,22 +232,19 @@ def create_value_setter(
         path: Path to an inner instance; `None` for the instance itself.
 
     Returns:
-        A function that checks the lock, stores the value and logs a real change.
+        A function that checks the lock and hands the value to the write.
     """
 
     # 1. The accessor of the inner instance, or `None`
     get_inner = attrgetter(".".join(path)) if path is not None else None
 
-    # 2. The setter: lock check, store (recalculating upwards), log
+    # 2. The setter: lock check, then the write
     def setter(self: "SimpleInstanceLike", value: Any) -> None:
         if self._locked:
             raise_locked_value_error(value, self)
 
         instance = get_inner(self) if get_inner is not None else self
-        changed = instance._root_value_setter(value, recalculate_up=True)
-
-        if changed and path is None:
-            log_value_event(meta.owner_class, instance._value, event="set")
+        write_value(instance, value)
 
     # 3. Annotate the value with the type of the constant
     setter.__annotations__ = {"value": meta.value_type, "return": None}
@@ -255,8 +253,9 @@ def create_value_setter(
 
 </details>
 
-💡 A write through a `path` is not logged: the event belongs to the outer instance, which a layer above
-logs itself. The event carries the declared class (`meta.owner_class`) and the stored value.
+💡 A write through a `path` writes the inner instance; the lock that is checked is the one of the instance the
+setter belongs to (the owner). Every node that really changed is reported once, with its declared class
+(`meta.owner_class`) and the stored value.
 
 [▲ Back to top](#-table-of-contents)
 

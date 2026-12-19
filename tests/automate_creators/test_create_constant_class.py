@@ -153,3 +153,9 @@ def test_the_created_class_gives_instances_without_a_dict() -> None:
     assert not hasattr(price, "__dict__")
     with pytest.raises(AttributeError):
         price.note = "x"
+
+
+def test_the_module_can_be_given_and_is_then_not_taken_from_the_caller() -> None:
+    price = create_constant_class("Price", 1, module="shop.prices")
+
+    assert price.__module__ == "shop.prices"

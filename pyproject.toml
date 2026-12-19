@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "simplibs-constant"
-version = "0.1.0"                                 # the first release; the heading of the same version in CHANGELOG.md says the same
+version = "1.0.0"                                 # the heading of the same version in CHANGELOG.md says the same
 description = "Validated, typed constants with a declared default, a rule of your own, and optional instances."
 readme = "README.md"
 license = "MIT"
@@ -21,7 +21,7 @@ keywords = [
     "developer-tools",
 ]
 classifiers = [
-    "Development Status :: 3 - Alpha",            # 0.x is Alpha; from 1.0.0 on "Development Status :: 5 - Production/Stable"
+    "Development Status :: 5 - Production/Stable", # 0.x is Alpha; from 1.0.0 on Production/Stable
     "Intended Audience :: Developers",
     "Programming Language :: Python :: 3",
     "Programming Language :: Python :: 3.11",
@@ -33,8 +33,8 @@ classifiers = [
     "Typing :: Typed",
 ]
 dependencies = [
-    "simplibs-base>=0.1.0",                       # SimpleBase, the metaclass and the instance machinery the constants are built on
-    "simplibs-exception>=1.2.0",                  # the error cards (SimpleError is the root of SimpleBaseError)
+    "simplibs-base>=1.0.0",                     # SimpleBase, the metaclass, the instance machinery and the copy hooks the constants are built on
+    "simplibs-exception>=1.3.0",                  # the error cards (SimpleError is the root of SimpleBaseError); the same minimum as simplibs-base 1.0.0
     "simplibs-sentinels>=1.0.0",                  # UNSET, the "no value" marker
 ]                                                 # a library with no dependency has `dependencies = []`
 

@@ -14,7 +14,7 @@ from simplibs.constant.protocols import SimpleClassLike, SimpleMetadataLike, Sim
 from simplibs.constant.protocols import PathTuple, ValidTypes
 ```
 
-*(The root of `protocols` exports fourteen names and the module `alias_typings`. Unlike in `base`, the two
+*(The root of `protocols` exports fifteen names and the module `alias_typings`. Unlike in `base`, the two
 type aliases are exported from the root as well.)*
 
 ---
@@ -39,13 +39,16 @@ It checks that the **names exist**, not that their values have the right types. 
 `AtomInstanceProtocol`, `SimpleConstantInstanceProtocol` and the names `SimpleInstanceLike` and
 `SimpleInstanceType` are **for the type checker only**: `isinstance` against them raises `TypeError`.
 
-The reason: `AtomInstanceProtocol` derives from `SimpleConstantProtocol`, the shape of a **class**, which
-(through `SimpleBaseProtocol`) asks for a `__call__`. An instance of a constant is not callable, so a
-runtime check could never pass for a real instance. They carry no `@runtime_checkable` and, because
-that flag is inherited from the parents, set `_is_runtime_protocol = False`, so the check is refused
-instead of quietly answering `False`.
+The reason: an instance is shaped by slots and properties, which a runtime check would only see as names, and
+the parent protocols are `@runtime_checkable`, a flag that is inherited. They set `_is_runtime_protocol = False`,
+so the check is refused instead of quietly answering something that proves little.
 
-One protocol describes both variants of an atom, so it lists `_root_value_setter`, which only the **mutable**
+The members of a constant **class** that an instance has too (`meta`, `_type`, `_default`, the rule and the
+public classmethods) are one protocol, `SimpleConstantMembersProtocol`. `SimpleConstantProtocol` adds the call
+of the class to it, and `AtomInstanceProtocol` builds on the members **without** the call: an instance of a
+constant is not callable, so a shape that asked for a call could never be met by a real instance.
+
+One protocol describes both variants of an atom, so it lists `_plan_down`, which only the **mutable**
 variant has: an immutable instance takes no write and has no such method. Code that calls it checks
 `_is_mutable` first.
 
@@ -58,7 +61,7 @@ variant has: an immutable instance takes no write and has no such method. Code t
 * [`instance/` — the shape of an atom and of an instance](#instance--the-shape-of-an-atom-and-of-an-instance)
 * [`methods/` — the shape of a bound classmethod](#methods--the-shape-of-a-bound-classmethod)
 * [`alias_typings/` — short names for types](#alias_typings--short-names-for-types)
-* [Quick reference — all 14 names](#quick-reference--all-14-names)
+* [Quick reference — all 14 names](#quick-reference--all-15-names)
 * [Errors of this package](#errors-of-this-package)
 
 [⬅️ Back to main README](../README.md#-protocols--shapes-for-annotations)
@@ -69,7 +72,8 @@ variant has: an immutable instance takes no write and has no such method. Code t
 
 | Name                     | Kind                | Description                                                                                       |
 |--------------------------|---------------------|---------------------------------------------------------------------------------------------------|
-| `SimpleConstantProtocol` | Protocol            | A constant class: `_type`, `_default`, the rule `_validate` and the five public classmethods, on top of `SimpleBaseProtocol`. |
+| `SimpleConstantProtocol` | Protocol            | A constant class: the members below and the call of the class, on top of `SimpleBaseProtocol`. |
+| `SimpleConstantMembersProtocol` | Protocol     | What a constant class and its instance have in common: `meta`, `_type`, `_default`, the rule `_validate` and the five public classmethods, without the call. |
 | `SimpleClassLike`        | Alias of a protocol | `SimpleConstantProtocol`; the annotation of a constant-class parameter.                           |
 | `SimpleClassType`        | Alias of a protocol | `SimpleBaseProtocol` of `base`; the same idea one layer down.                                     |
 
@@ -92,7 +96,7 @@ variant has: an immutable instance takes no write and has no such method. Code t
 
 | Name                             | Kind                | Description                                                                                       |
 |----------------------------------|---------------------|---------------------------------------------------------------------------------------------------|
-| `AtomInstanceProtocol`           | Protocol            | An atom: the slots `_value`, `_owner`, `_locked`, the property `value` (with a setter), `owner` and `_root_value_setter(value, recalculate_up=True) -> bool` (mutable variant only). For typing only. |
+| `AtomInstanceProtocol`           | Protocol            | An atom: the slots `_value`, `_owner`, `_locked`, the property `value` (with a setter), `owner` and `_plan_down(value, pairs)` (mutable variant only). Built on `SimpleConstantMembersProtocol`. For typing only. |
 | `SimpleConstantInstanceProtocol` | Protocol            | An instance made by calling a constant class: an atom with the markers of `SimpleInstanceBaseProtocol`. |
 | `SimpleInstanceLike`             | Alias of a protocol | `SimpleConstantInstanceProtocol`; the annotation of an instance parameter.                        |
 | `SimpleInstanceType`             | Alias of a protocol | `SimpleConstantInstanceProtocol` as well (see [the note](#a-note-on-like-and-type)).              |
@@ -132,16 +136,16 @@ a constant itself; it is the type of the `path` parameter of the
 
 ---
 
-## Quick reference — all 14 names
+## Quick reference — all 15 names
 
 | Group            | Protocols | Aliases of a protocol | Re-exported | Type aliases | Names                                                                                                   |
 |------------------|-----------|-----------------------|-------------|--------------|---------------------------------------------------------------------------------------------------------|
-| `classes/`       | 1         | 2                     | 0           | 0            | `SimpleConstantProtocol`, `SimpleClassLike`, `SimpleClassType`                                           |
+| `classes/`       | 2         | 2                     | 0           | 0            | `SimpleConstantProtocol`, `SimpleConstantMembersProtocol`, `SimpleClassLike`, `SimpleClassType`          |
 | `metadata/`      | 1         | 1                     | 0           | 0            | `SimpleConstantMetadataProtocol`, `SimpleMetadataLike`                                                  |
 | `instance/`      | 2         | 2                     | 2           | 0            | `AtomInstanceProtocol`, `SimpleConstantInstanceProtocol`, `SimpleInstanceLike`, `SimpleInstanceType`, `InstanceBaseProtocol`, `SimpleInstanceBaseProtocol` |
 | `methods/`       | 1         | 0                     | 0           | 0            | `ClassMethodProtocol`                                                                                   |
 | `alias_typings/` | 0         | 0                     | 0           | 2            | `ValidTypes`, `PathTuple`                                                                               |
-| **Total**        | **5**     | **5**                 | **2**       | **2**        | **14**                                                                                                  |
+| **Total**        | **6**     | **5**                 | **2**       | **2**        | **15**                                                                                                  |
 
 **Example usage:**
 ```python

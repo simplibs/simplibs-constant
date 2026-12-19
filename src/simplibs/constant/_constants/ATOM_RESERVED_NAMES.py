@@ -8,7 +8,7 @@ ATOM_RESERVED_NAMES = InstanceBase.__reserved_names__ | frozenset({
     "owner",
     "_locked",
     "_is_mutable",
-    "_root_value_setter",
+    "_plan_down",
     "_type",
     "_default",
     "_validate",

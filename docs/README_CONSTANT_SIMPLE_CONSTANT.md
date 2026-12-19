@@ -46,7 +46,9 @@ The setter of an instance asks for that, so `instance.value = None` resets the i
 
 The rule and the checks follow one contract. In the exception mode a refused value raises a card; in the
 boolean mode it returns `False` and nothing leaves the call, not even an exception raised inside the rule.
-That is how the setter, the tests and user code can ask "is this valid?" without a `try`.
+That is how the setter, the tests and user code can ask "is this valid?" without a `try`. An exception that
+is not a card of the library (a bug inside the rule) still gives `False`, but it is not lost: it is written
+to the logger `simplibs.constant` at `DEBUG`, with its traceback.
 
 ## A note on what the rule may return
 
@@ -583,7 +585,7 @@ The setter of an instance calls it with `process_none=True`.
 
 **Returns:**
 * The default for `None` when `process_none` is set; otherwise **the value itself**: at once when it has the
-  right type and equals the default, after it passed `validate` in any other case.
+  the type of the default and equals it, after it passed `validate` in any other case.
 
 **Raises:**
 * `SimpleRuntimeError` (`CONSTANT_VALUE_IS_NONE_ERROR`, also a `ValueError`): The value is `None` and
@@ -631,9 +633,10 @@ def normalize(
             return cls.meta.default
         raise_missing_value_error(cls)
 
-    # 2. A value of the right type that equals the default needs no validation
+    # 2. A value of the type of the default that equals it needs no validation
+    default = cls.meta.default
     try:
-        if isinstance(value, cls.meta.value_type) and value == cls.meta.default:
+        if type(value) is type(default) and value == default:
             return value
     except Exception:
         pass
@@ -647,9 +650,10 @@ def normalize(
 
 </details>
 
-**The default shortcut.** A value of the right type that equals the default is not validated again (the
-default was checked when the class was written). The type is checked first, because equality alone would let
-another type through (`0 == 0.0`). The value that comes back is the value that went in, never a replacement.
+**The default shortcut.** A value of **exactly** the type of the default that equals it is not validated again (the
+default was checked when the class was written). The type is compared first, because equality alone would let
+another type through (`0 == 0.0`, `1 == True`); such a value is validated like any other. The value that comes
+back is the value that went in, never a replacement.
 
 💡 A `bool` is an `int` in Python, so an `int` constant accepts `True` and `False` as values, and
 `normalize(False)` returns `False` unchanged. Python's own rule, not one of this library: `isinstance(True, int)` is

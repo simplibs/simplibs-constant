@@ -1,10 +1,9 @@
-import sys
 from typing import Any, Callable, TYPE_CHECKING
 from simplibs.sentinels import UNSET, UnsetType
 # Outers
 from .. import SimpleConstant
 # Inners
-from ._helpers import process_validate
+from ._helpers import caller_module, process_validate
 from ._validations import validate_class_name_is_str, validate_constant_has_default
 # Annotations
 if TYPE_CHECKING:
@@ -16,6 +15,7 @@ def create_constant_class(
     default: Any,
     value_type: type | UnsetType = UNSET,
     validate: Callable | UnsetType = UNSET,
+    module: str | None = None,
 ) -> "SimpleClassLike":
     """Dynamically creates a SimpleConstant leaf subclass.
 
@@ -23,6 +23,7 @@ def create_constant_class(
         class_name: Target name of the generated class.
         default: Mandatory initial default value for the constant.
         value_type: Explicit value type override; if UNSET, inferred from default type.
+        module: `__module__` of the new class; the module of the caller if not given.
         validate: Optional rule: a callable with one positional argument, or a function `(cls, value, *, return_bool)`.
 
     Returns:
@@ -48,7 +49,7 @@ def create_constant_class(
 
     # 3. Prepare class namespace blueprint
     namespace = {
-        "__module__": sys._getframe(1).f_globals.get("__name__", "__main__"),
+        "__module__": module or caller_module(),
         "__slots__": (),
         "_default": default,
         "_type": value_type,

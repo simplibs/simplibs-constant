@@ -2,6 +2,7 @@ from typing import Any, TYPE_CHECKING
 from simplibs.sentinels import UNSET
 from simplibs.base import SimpleBase
 # Inners
+from ._constants import ATOM_RESERVED_NAMES
 from .SimpleConstantMetadata import SimpleConstantMetadata
 from ._methods import validate_type as _validate_type
 from ._methods import validate as _validate
@@ -21,6 +22,9 @@ class SimpleConstant(SimpleBase):
     Attributes:
         _type: The type of the value (a type, a union, or a flat tuple of types).
         _default: The default value; it must be an instance of `_type`.
+
+    A default that cannot be hashed (a `list`) is refused when the first instance is made, not when the
+    class is declared: such a class still serves as a validator.
     """
 
     __metadata_process__ = SimpleConstantMetadata
@@ -28,6 +32,13 @@ class SimpleConstant(SimpleBase):
 
     __core_class__ = True
     __instantiable__ = False
+
+    # Names a declarative class may not define, and the names closed for writing once it is finished
+    __blueprint_reserved_names__ = (
+        SimpleBase.__blueprint_reserved_names__
+        | ATOM_RESERVED_NAMES - {"_type", "_default", "_validate", "__slots__"}
+    )
+    __declarative_names__ = frozenset({"_type", "_default", "_validate"})
 
     _type: "ValidTypes" = UNSET
     _default: Any = UNSET

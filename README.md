@@ -54,6 +54,8 @@ one place, written twice in another, and a wrong default slips through because n
   of it. Assigning `None` to an instance resets it to its default.
 * **Two modes, one contract.** Every check raises a card, or returns `False` with `return_bool=True` —
   and in that mode nothing leaves the call, not even an exception from inside the rule.
+* **A write is all or nothing.** A value is checked before anything is stored, so a refused write leaves the
+  instance, and the nodes of a layer above, exactly as they were.
 * **Mutable or frozen, by the call.** `Age()` can change its value; `Age(mutable=False)` cannot, and can be
   used as a key.
 * **Every error is a card.** A refused value is a structured
@@ -180,7 +182,7 @@ class Age(...)  ──►  Type  ──►  Default  ──►  Rule  ──► 
 | **Call**     | `base` checks the call and the mixins and asks for the profile.                      | Run again for a known combination. |
 | **Atom**     | Makes the atom class of the variant (mutable or immutable), once; the default must be hashable. | Exist before the first call.            |
 | **Instance** | Starts with the default, no owner, not locked, and initializes the mixins.            | Get a `__dict__` (if the class declares `__slots__ = ()`). |
-| **Write**    | `value = x`: checks the lock, normalizes, stores, tells the owner, logs `set`.        | Store a value that did not pass.        |
+| **Write**    | `value = x`: checks the lock, normalizes and plans the whole change, then stores it and logs `set`. | Store a value that did not pass, or half of a change. |
 
 ---
 
@@ -195,6 +197,7 @@ src/simplibs/constant/
 │   │   ├── type/  default/       ◄── _type and _default
 │   │   └── methods/              ◄── checking a classmethod (_validate)
 │   └── atom_class/               ◄── the class of the instances
+├── _writing/                     ◄── the write of a value: plan, check, store
 ├── property_builders/            ◄── the value property
 ├── automate_creators/            ◄── create_constant_class
 ├── settings/                     ◄── the log of value changes
@@ -286,23 +289,41 @@ methods.
 ## 🧬 `metadata/atom_class/` — The class of the instances
 
 The class between `InstanceBase` and your constant class: three slots, an `__init__` that starts from the
-default, the `value` property and, for the mutable variant, `_root_value_setter`.
+default, the `value` property and the two hooks of the write: `_plan_down` (mutable variant) and `_copy_values`.
 
 | Name                       | Description / Parameters                                                       |
 |----------------------------|--------------------------------------------------------------------------------|
 | `make_atom_class`          | Creates the atom class of a variant, such as `AgeAtomMutableBase` (`meta`, `mutable`). |
 | `create_atom_init`         | The `__init__`: default value, no owner, not locked, `init_mixins()`.          |
-| `create_root_value_setter` | The method that normalizes, stores and recalculates the owner.                 |
 | `ATOM_RESERVED_NAMES`      | The names a mixin may not define on an atom.                                   |
 
 ➡️ [README_CONSTANT_ATOM_CLASS](https://github.com/simplibs/simplibs-constant/blob/main/docs/metadata/README_CONSTANT_ATOM_CLASS.md)
 
 ---
 
+## ✍️ `_writing/` — The write of a value
+
+Every write goes in two phases: `plan_state` checks everything (the value, the nodes above and below it, the
+locks) and returns the changes; `commit_changes` then stores them and reports each one. A refused write
+changes nothing. A composite of a layer above holds the value its parts give: when a value cannot be split
+exactly, it reads back as the nearest one the parts can hold.
+
+| Name             | Description / Parameters                                                                   |
+|------------------|--------------------------------------------------------------------------------------------|
+| `write_value`    | One value into one node; `True` when the node changed (`instance`, `value`).               |
+| `write_state`    | Several writes as one, all or nothing (`pairs`, `log`, `validated`).                       |
+| `plan_state`     | Checks the writes and returns the changes; stores nothing (`pairs`, `validated`).          |
+| `commit_changes` | Stores the planned changes and reports them (`changes`, `log`).                            |
+| `plan_down`, `copy_atom`, `rule_declared` | The hooks of an atom (`_plan_down`, `_copy_values`) and the test whether a class declares a rule. |
+
+➡️ [README_CONSTANT_WRITING](https://github.com/simplibs/simplibs-constant/blob/main/docs/README_CONSTANT_WRITING.md)
+
+---
+
 ## 🔑 `property_builders/` — The value property
 
 The getter and the setter of `value`, for the instance itself or, with a `path`, for an inner instance of a
-layer above. The setter checks the lock, stores through `_root_value_setter` and logs the event.
+layer above. The setter checks the lock and hands the write to `write_value`.
 
 | Function                   | Description / Parameters                                                  |
 |----------------------------|---------------------------------------------------------------------------|
@@ -322,11 +343,12 @@ written by hand. A rule that takes the value only (a lambda, a function, a `part
 
 | Function                        | Description / Parameters                                                        |
 |---------------------------------|---------------------------------------------------------------------------------|
-| `create_constant_class`         | A new constant class (`class_name`, `default`, `value_type`, `validate`).       |
+| `create_constant_class`         | A new constant class (`class_name`, `default`, `value_type`, `validate`, `module`). |
 | `process_validate`              | A rule → the signature of `_validate`; the full form unchanged (`validate`, `class_name`). |
 | `raise_creator_validate_not_valid` | The card for a rule that cannot be used (`validate`, `class_name`).          |
 | `validate_class_name_is_str`    | The check of `class_name`.                                                      |
 | `validate_constant_has_default` | The check of `default` (`class_name`, `default`).                               |
+| `caller_module`                 | The module of the caller, so the created class belongs to it.                   |
 
 ➡️ [README_CONSTANT_AUTOMATE_CREATORS](https://github.com/simplibs/simplibs-constant/blob/main/docs/README_CONSTANT_AUTOMATE_CREATORS.md)
 
@@ -334,7 +356,7 @@ written by hand. A rule that takes the value only (a lambda, a function, a `part
 
 ## 📣 `settings/` — The log of value changes
 
-Every write through `value` is logged at `DEBUG` to the logger `simplibs.constant` and handed to your hook.
+Every real change of a value is logged at `DEBUG` to the logger `simplibs.constant` and handed to your hook.
 
 | Name              | Description / Parameters                                                        |
 |-------------------|---------------------------------------------------------------------------------|
@@ -352,7 +374,7 @@ annotations: the instance protocols refuse `isinstance`.
 
 | Group            | Names                                                                                      |
 |------------------|--------------------------------------------------------------------------------------------|
-| `classes/`       | `SimpleConstantProtocol`, `SimpleClassLike`, `SimpleClassType`                             |
+| `classes/`       | `SimpleConstantProtocol`, `SimpleConstantMembersProtocol`, `SimpleClassLike`, `SimpleClassType` |
 | `metadata/`      | `SimpleConstantMetadataProtocol`, `SimpleMetadataLike`                                     |
 | `instance/`      | `AtomInstanceProtocol`, `SimpleConstantInstanceProtocol`, `SimpleInstanceLike`, `SimpleInstanceType`, `InstanceBaseProtocol`, `SimpleInstanceBaseProtocol` |
 | `methods/`       | `ClassMethodProtocol`                                                                      |
@@ -364,15 +386,16 @@ annotations: the instance protocols refuse `isinstance`.
 
 ## 🧷 `shared_api/` — For the layers built on `constant`
 
-Seventeen parts a layer above may import, in one place, so it never reaches into the folders of this
+Twenty-two parts a layer above may import, in one place, so it never reaches into the folders of this
 library by their paths. Not exported from the root.
 
 | Group                 | Names                                                                                     |
 |-----------------------|-------------------------------------------------------------------------------------------|
 | `metadata`            | `process_type`, `process_classmethod`, `exception_info_for_default`, `exception_info_for_classmethod`, `expected_structure_for_classmethod`, `validate_method_is_callable`, `validate_method_is_classmethod`, `validate_hashing_for_default` |
 | `logic`               | `create_value_property`, `create_value_getter`, `raise_locked_value_error`                |
+| `writing`             | `write_value`, `write_state`, `plan_state`, `commit_changes`                              |
 | `values and settings` | `ATOM_RESERVED_NAMES`, `log_value_event`                                                  |
-| `tools`               | `process_validate`, `raise_creator_validate_not_valid`, `validate_class_name_is_str`, `validate_constant_has_default` |
+| `tools`               | `process_validate`, `raise_creator_validate_not_valid`, `validate_class_name_is_str`, `validate_constant_has_default`, `caller_module` |
 
 ➡️ [README_CONSTANT_SHARED_API](https://github.com/simplibs/simplibs-constant/blob/main/docs/README_CONSTANT_SHARED_API.md)
 

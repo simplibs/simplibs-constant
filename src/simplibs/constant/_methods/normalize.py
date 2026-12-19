@@ -30,8 +30,9 @@ def normalize(
         raise_missing_value_error(cls)
 
     # 2. A value of the right type that equals the default needs no validation
+    default = cls.meta.default
     try:
-        if isinstance(value, cls.meta.value_type) and value == cls.meta.default:
+        if type(value) is type(default) and value == default:
             return value
     except Exception:
         pass
@@ -47,7 +48,7 @@ _DESIGN_NOTES = """
 # normalize — What May Be Stored
 
 ## Purpose
-Used by the setter (`_root_value_setter`) before a value is stored.
+Used by every write (`plan_state`) before a value is stored.
 
 ## The Default Shortcut
 A value of the right type that equals the default is returned at once (the value itself, not the object of

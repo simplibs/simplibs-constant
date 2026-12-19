@@ -34,6 +34,7 @@ DOMAINS: dict[str, set[str]] = {
         "alias_typings", "PathTuple", "ValidTypes",
         "SimpleConstantProtocol", "SimpleClassLike", "SimpleClassType",
         "SimpleConstantMetadataProtocol", "SimpleMetadataLike",
+        "SimpleConstantMembersProtocol",
         "InstanceBaseProtocol", "AtomInstanceProtocol", "SimpleConstantInstanceProtocol",
         "SimpleInstanceBaseProtocol", "SimpleInstanceLike", "SimpleInstanceType",
         "ClassMethodProtocol",
@@ -48,6 +49,7 @@ DOMAINS: dict[str, set[str]] = {
         "expected_structure_for_classmethod", "validate_method_is_callable", "validate_method_is_classmethod",
         "validate_hashing_for_default", "create_value_property", "create_value_getter", "raise_locked_value_error", "ATOM_RESERVED_NAMES", "log_value_event",
         "process_validate", "raise_creator_validate_not_valid", "validate_class_name_is_str", "validate_constant_has_default",
+        "caller_module", "commit_changes", "plan_state", "write_state", "write_value",
     },
 }
 

@@ -3,8 +3,10 @@ from simplibs.base import InstanceBase
 # Outers
 from ...property_builders import create_value_property
 from ..._constants import ATOM_RESERVED_NAMES
+from ..._writing.copy_atom import copy_atom
+from ..._writing.plan_down import plan_down
 # Inners
-from ._tools import create_atom_init, create_root_value_setter
+from ._tools import create_atom_init
 # Annotations
 if TYPE_CHECKING:
     from ...protocols import SimpleMetadataLike, AtomInstanceProtocol
@@ -46,11 +48,12 @@ def make_atom_class(
         "__init__": create_atom_init(meta, base_class_name),
         "value": create_value_property(meta, mutable=mutable),
         "owner": property(lambda self: self._owner),
+        "_copy_values": copy_atom,
     }
 
     # 4. Only a mutable instance can change its value
     if mutable:
-        class_dict["_root_value_setter"] = create_root_value_setter(meta, base_class_name)
+        class_dict["_plan_down"] = plan_down
 
     # 5. Create the class
     atom_class = type(
@@ -83,5 +86,5 @@ mutable and one for immutable instances, and each is made once and kept in the m
 | `__slots__` | `_value`, `_owner`, `_locked` |
 | `__init__` | From `create_atom_init` |
 | `value`, `owner` | Properties |
-| `_root_value_setter` | Mutable variant only |
+| `_plan_down`         | Mutable variant only |
 """

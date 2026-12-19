@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 
 ---
 
+## [1.0.0] - 2026-12-19
+
+The first stable release. The API of 0.1.0 stays, except for what is listed under **Breaking changes**. The
+write of a value was rebuilt: it checks everything first and stores afterwards, so a refused write changes
+nothing, and a composite of a layer above never holds a value its parts do not give.
+
+### ⚠️ Breaking changes
+
+* **The write of a value** goes through `write_value` / `write_state` (`plan_state` checks, `commit_changes` stores). `create_root_value_setter` and the method `_root_value_setter(value, recalculate_up)` are gone; an atom has `_plan_down(value, pairs)` instead (mutable variant only). A layer built on `constant` writes through the shared API and provides `_plan_down` and, for a composite, `_compose`
+* **A refused write changes nothing.** Before, a value could be stored in one node before another node refused it; now the whole tree is checked first
+* **Every node that changed is reported**, once, after all of them were stored (`settings.on_value_change`): an inner node and the composites above it, not only the instance that was written to
+* **Reserved names of an atom** follow `simplibs-base` 1.0.0: `_clone`, `_copy_values` and `_carry_state` are reserved, `_plan_down` replaces `_root_value_setter`, and `init_mixins` stays reserved for a declared class. A class or a mixin that used one of these names is refused
+* **A constant instance has no call.** `AtomInstanceProtocol` and `SimpleConstantInstanceProtocol` no longer list `__call__` (an instance cannot be called), so a real instance can meet them in a static check. They remain for typing only (`isinstance` raises `TypeError`)
+* **`normalize` takes the shortcut for the default only for the exact type of the default**: `True` is validated like any other value for a default `1` and is returned as it is
+
+### ✨ Added
+
+* `_writing/` — `write_value`, `write_state`, `plan_state`, `commit_changes` (all four in the shared API), the hooks `plan_down` (`_plan_down`) and `copy_atom` (`_copy_values`), and `rule_declared`
+* **A composite holds what its parts give.** `plan_state` takes the value a composite calculates from its parts: it has to be of the type of the composite, and to pass its `_validate` **when the class declares one** (a class without a rule pays only for the type). A value that cannot be split exactly reads back as the value its parts give
+* Copying an instance (`copy.copy`, `copy.deepcopy`) takes over the value and the lock, through the hook `_copy_values` of `simplibs-base` 1.0.0
+* `SimpleConstantMembersProtocol` — what a constant class and its instance have in common, without the call of the class
+* `caller_module()` in the shared API and the parameter `module` of `create_constant_class`
+* A debug line to the logger `simplibs.constant` when a rule raises an exception that is not a card and the answer is `False` (`return_bool=True`)
+* `docs/README_CONSTANT_WRITING.md`
+
+### 🔧 Changed
+
+* `caller_module` compares the library packages by their whole name (`simplibs.objectives` is not `simplibs.object`)
+* The cards with more than one sentence give `problem` and `context` as tuples, as in `simplibs-base`
+* The `shared_api` has 22 parts (17 in 0.1.0)
+* Dependencies: `simplibs-base>=1.0.0,<2` (the copy hooks are part of it) and `simplibs-exception>=1.3.0`; the Development Status is *Production/Stable*
+
+---
+
 ## [0.1.0] - 2026-12-13
 
 ### ✨ Added

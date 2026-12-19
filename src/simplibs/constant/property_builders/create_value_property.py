@@ -48,8 +48,8 @@ def create_value_property(
     # 4. Mutable: add the setter and its description
     setter = create_value_setter(meta, path)
     doc_string += (
-        "The setter normalizes the value, stores it, and "
-        "triggers an update cascade upwards."
+        "The setter checks the value and stores it, "
+        "and the nodes above and below it follow."
     )
 
     # 5. The property with a setter

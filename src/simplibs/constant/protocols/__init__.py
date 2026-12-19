@@ -1,7 +1,7 @@
 # Inners
 from . import alias_typings
 from .alias_typings import PathTuple, ValidTypes
-from .classes import SimpleConstantProtocol, SimpleClassLike, SimpleClassType
+from .classes import SimpleConstantProtocol, SimpleConstantMembersProtocol, SimpleClassLike, SimpleClassType
 from .metadata import (
     SimpleConstantMetadataProtocol,
     SimpleMetadataLike,
@@ -23,6 +23,7 @@ __all__ = [
     "ValidTypes",
     # classes
     "SimpleConstantProtocol",
+    "SimpleConstantMembersProtocol",
     "SimpleClassLike",
     "SimpleClassType",
     # metadata

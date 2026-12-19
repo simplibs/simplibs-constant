@@ -5,17 +5,12 @@ if TYPE_CHECKING:
     from ..alias_typings import ValidTypes
 
 
-@runtime_checkable
-class SimpleConstantProtocol(
-    SimpleBaseProtocol,
+class SimpleConstantMembersProtocol(
     Protocol
 ):
-    """The shape of a constant class: `_type`, `_default` and the five classmethods.
+    """The members of `SimpleConstantProtocol` that an instance has too, without the call of the class."""
 
-    Attributes:
-        _type: The type of the value.
-        _default: The default value.
-    """
+    meta: "SimpleMetadataLike"
 
     _type: "ValidTypes"
     _default: Any
@@ -75,6 +70,20 @@ class SimpleConstantProtocol(
     ) -> bool:
         """Report a rejection from inside `_validate`."""
         ...
+
+
+@runtime_checkable
+class SimpleConstantProtocol(
+    SimpleConstantMembersProtocol,
+    SimpleBaseProtocol,
+    Protocol
+):
+    """The shape of a constant class: `_type`, `_default` and the five classmethods.
+
+    Attributes:
+        _type: The type of the value.
+        _default: The default value.
+    """
 
 
 _DESIGN_NOTES = """

@@ -1,3 +1,4 @@
+import logging
 from typing import Any, NoReturn, TYPE_CHECKING
 from simplibs.base.exceptions import SimpleBaseError
 # Inners
@@ -5,6 +6,9 @@ from ._validations import raise_invalid_return_error, raise_unexpected_validatio
 # Annotations
 if TYPE_CHECKING:
     from ..protocols import SimpleConstantProtocol
+
+
+_logger = logging.getLogger("simplibs.constant")
 
 
 def validate(
@@ -36,6 +40,9 @@ def validate(
     except Exception as e:
         # 2.1 Boolean mode: an exception means the value is not valid
         if return_bool:
+            # The answer is `False`, but a bug inside the rule should not vanish without a trace
+            if not isinstance(e, SimpleBaseError):
+                _logger.debug("Validation of %r raised in %s", value, cls.__name__, exc_info=True)
             return False
 
         # 2.2 The user raised a library error on purpose: let it through

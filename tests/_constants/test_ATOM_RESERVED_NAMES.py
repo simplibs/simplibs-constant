@@ -10,7 +10,7 @@ def test_the_reserved_names_of_an_atom_are_those_of_the_instance_base_and_the_at
         "owner",
         "_locked",
         "_is_mutable",
-        "_root_value_setter",
+        "_plan_down",
         "_type",
         "_default",
         "_validate",

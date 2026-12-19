@@ -28,13 +28,13 @@ def raise_unexpected_validation_error(
         value=value,
         expected="A value that satisfies the user-defined validation logic.",
         problem=(
-            f"The value could not be validated successfully. "
+            f"The value could not be validated successfully.",
             f"An unexpected exception occurred during validation in '{class_name}'."
         ),
         context=(
             f"The validation pipeline for '{class_name}' intercepted an exception "
-            f"raised inside the user-defined '_validate' method. "
-            f"This may indicate either an invalid value or an internal error in the validation logic."
+            f"raised inside the user-defined '_validate' method.",
+            "This may indicate either an invalid value or an internal error in the validation logic."
         ),
         how_to_fix=(
             "Review the intercepted exception shown at the end of this error message "

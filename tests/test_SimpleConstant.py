@@ -307,3 +307,54 @@ def test_the_hook_gets_the_declared_class_the_stored_value_and_only_a_real_chang
         settings.on_value_change = None
 
     assert calls == [(Level, 5, "set"), (Level, 1, "set")]
+
+
+def test_the_name_of_the_hook_for_mixins_stays_reserved() -> None:
+    with pytest.raises(SimpleDefinitionError) as caught:
+        class Hooked(SimpleConstant):
+            _type = int
+            _default = 1
+
+            def init_mixins(self) -> None:
+                pass
+
+    assert caught.value.error_name == "BASE_META_RESERVED_ATTRIBUTE_ERROR"
+
+
+def test_the_rule_runs_once_for_a_write() -> None:
+    calls = []
+
+    class Counted(SimpleConstant):
+        _type = int
+        _default = 1
+
+        @classmethod
+        def _validate(cls, value, *, return_bool=False):
+            calls.append(value)
+            return True
+
+    instance = Counted()
+    calls.clear()
+
+    instance.value = 5
+
+    assert calls == [5]
+
+
+def test_a_copy_takes_over_the_value_and_the_lock_and_stays_independent() -> None:
+    import copy
+
+    class Age(SimpleConstant):
+        _type = int
+        _default = 1
+
+    original = Age()
+    original.value = 7
+    original._locked = True
+
+    duplicate = copy.copy(original)
+
+    assert (duplicate.value, duplicate._locked) == (7, True)
+    duplicate._locked = False
+    duplicate.value = 9
+    assert (original.value, original._locked) == (7, True)
